@@ -3,12 +3,13 @@ export type QualityTier = "high" | "medium" | "low";
 export interface QualityTierSettings {
   tier: QualityTier;
   dpr: [number, number];
+  maxParticles: number;
+  roastBeanCount: number;
   anisotropy: number;
   textureSize: number;
-  sequenceResolution: "1080p" | "720p";
+  heroTextureSize: number;
+  beanSegments: [number, number];
   backdropBlur: boolean;
-  contactShadows: boolean;
-  envResolution: number;
   postprocessing: {
     smaa: boolean;
     bloom: boolean;
@@ -24,45 +25,48 @@ export interface QualityTierSettings {
 export const QUALITY_TIERS: Record<QualityTier, QualityTierSettings> = {
   high: {
     tier: "high",
-    dpr: [1, 2],
+    dpr: [1, 1.75],
+    maxParticles: 240,
+    roastBeanCount: 22,
     anisotropy: 16,
     textureSize: 1024,
-    sequenceResolution: "1080p",
+    heroTextureSize: 1024,
+    beanSegments: [64, 48],
     backdropBlur: true,
-    contactShadows: true,
-    envResolution: 256,
     postprocessing: {
       smaa: true,
       bloom: true,
-      bloomIntensity: 0.24,
+      bloomIntensity: 0.28,
       vignette: true,
     },
   },
   medium: {
     tier: "medium",
-    dpr: [1, 1.5],
+    dpr: [1, 1.35],
+    maxParticles: 120,
+    roastBeanCount: 14,
     anisotropy: 8,
     textureSize: 512,
-    sequenceResolution: "720p",
+    heroTextureSize: 512,
+    beanSegments: [44, 34],
     backdropBlur: false,
-    contactShadows: true,
-    envResolution: 128,
     postprocessing: {
       smaa: true,
-      bloom: false,
-      bloomIntensity: 0,
+      bloom: true,
+      bloomIntensity: 0.2,
       vignette: true,
     },
   },
   low: {
     tier: "low",
-    dpr: [1, 1.25],
+    dpr: [1, 1.2],
+    maxParticles: 70,
+    roastBeanCount: 10,
     anisotropy: 4,
-    textureSize: 512,
-    sequenceResolution: "720p",
+    textureSize: 256,
+    heroTextureSize: 512,
+    beanSegments: [32, 24],
     backdropBlur: false,
-    contactShadows: false,
-    envResolution: 64,
     postprocessing: {
       smaa: false,
       bloom: false,
@@ -107,6 +111,5 @@ export function stepDownQualityTier(current: QualityTier): QualityTier {
 /**
  * Shared editorial easing tokens across GSAP, Framer Motion, and CSS.
  */
-export const EDITORIAL_EASE = [0.16, 1, 0.3, 1] as const; // expo.out equivalent
-export const EDITORIAL_EASE_GSAP = "expo.out";
-export const EDITORIAL_EASE_CSS = "cubic-bezier(0.16, 1, 0.3, 1)";
+export const EDITORIAL_EASE = [0.22, 1, 0.36, 1] as const;
+export const EDITORIAL_EASE_CSS = "cubic-bezier(0.22, 1, 0.36, 1)";

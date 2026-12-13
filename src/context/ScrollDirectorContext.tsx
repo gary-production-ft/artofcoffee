@@ -10,32 +10,36 @@ import React, {
   useState,
   useSyncExternalStore,
 } from "react";
+import Lenis from "lenis";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
-import { CHAPTERS, ChapterDefinition } from "@/lib/chapters";
+import {
+  CHAPTERS,
+  ChapterDefinition,
+  getChapterForProgress,
+} from "@/lib/chapters";
 import {
   QUALITY_TIERS,
   QualityTier,
   QualityTierSettings,
-  stepDownQualityTier,
   selectInitialQualityTier,
+  stepDownQualityTier,
 } from "@/lib/qualityConfig";
 
 gsap.registerPlugin(ScrollTrigger);
 
-export type ProgressListener = (globalProgress: number) => void;
+export type ProgressListener = (
+  globalProgress: number,
+  storyProgress: number
+) => void;
 
 interface ScrollDirectorContextValue {
-  /** Normalized scroll progress 0..1 (ref only — zero React re-renders on scroll) */
   progressRef: React.MutableRefObject<number>;
+  storyProgressRef: React.MutableRefObject<number>;
   subscribeProgress: (listener: ProgressListener) => () => void;
-  /** Active chapter index (0..4) — updates only on chapter entry */
   sceneIndex: number;
   activeChapter: ChapterDefinition;
-  /** True when user has scrolled past hero top */
   isScrolled: boolean;
-  /** True when 3D canvas should be active (Chapters 01, 02, 05; paused during 03/04 & commercial sections) */
-  is3DActiveRef: React.MutableRefObject<boolean>;
   isReducedMotion: boolean;
   isWebGLSupported: boolean;
   isPortrait: boolean;
@@ -110,7 +114,7 @@ export function ScrollDirectorProvider({
 }) {
   const [sceneIndex, setSceneIndex] = useState(0);
   const [isScrolled, setIsScrolled] = useState(false);
-  const [loaderProgress, setLoaderProgress] = useState(15);
+  const [loaderProgress, setLoaderProgress] = useState(20);
   const [sceneReadyState, setSceneReadyState] = useState(false);
   const [manualTierOverride, setManualTierOverride] =
     useState<QualityTier | null>(null);
@@ -146,8 +150,9 @@ export function ScrollDirectorProvider({
   const isSceneReady = sceneReadyState || !isWebGLSupported || isReducedMotion;
 
   const progressRef = useRef(0);
-  const is3DActiveRef = useRef(true);
+  const storyProgressRef = useRef(0);
   const listenersRef = useRef<Set<ProgressListener>>(new Set());
+  const lenisRef = useRef<Lenis | null>(null);
 
   const markSceneReady = useCallback(() => {
     setLoaderProgress(100);
@@ -168,72 +173,90 @@ export function ScrollDirectorProvider({
     };
   }, []);
 
-  // Native scroll listener + GSAP ScrollTrigger chapter entry detection (zero scroll hijacking)
+  const updateScrollValues = useCallback((scrollY: number, limit: number) => {
+    const globalP = limit > 0 ? Math.max(0, Math.min(1, scrollY / limit)) : 0;
+    progressRef.current = globalP;
+
+    const filmEl = document.getElementById("story-film-wrapper");
+    let storyP = globalP;
+    if (filmEl) {
+      const filmHeight = Math.max(1, filmEl.offsetHeight - window.innerHeight);
+      storyP = Math.max(0, Math.min(1, scrollY / filmHeight));
+    }
+    storyProgressRef.current = storyP;
+
+    listenersRef.current.forEach((fn) => fn(globalP, storyP));
+
+    const scrolledNow = scrollY > 40;
+    setIsScrolled((prev) => (prev !== scrolledNow ? scrolledNow : prev));
+
+    const chapter = getChapterForProgress(storyP);
+    setSceneIndex((prev) => (prev !== chapter.index ? chapter.index : prev));
+  }, []);
+
+  // Unified clock: Lenis driven by gsap.ticker (zero React re-renders on scroll)
   useEffect(() => {
+    if (isReducedMotion) {
+      const handleNativeScroll = () => {
+        const docHeight =
+          document.documentElement.scrollHeight - window.innerHeight;
+        updateScrollValues(window.scrollY, docHeight);
+      };
+      window.addEventListener("scroll", handleNativeScroll, { passive: true });
+      handleNativeScroll();
+      return () => window.removeEventListener("scroll", handleNativeScroll);
+    }
+
+    const lenis = new Lenis({
+      duration: 1.2,
+      easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
+      smoothWheel: true,
+      syncTouch: false,
+    });
+    lenisRef.current = lenis;
+
+    const handleLenisScroll = ({
+      scroll,
+      limit,
+    }: {
+      scroll: number;
+      limit: number;
+    }) => {
+      ScrollTrigger.update();
+      updateScrollValues(scroll, limit);
+    };
+
+    lenis.on("scroll", handleLenisScroll);
+
+    const tick = (time: number) => {
+      lenis.raf(time * 1000);
+    };
+
+    gsap.ticker.add(tick);
     gsap.ticker.lagSmoothing(0);
 
-    const onScroll = () => {
-      const scrollY = window.scrollY;
-      const docHeight =
-        document.documentElement.scrollHeight - window.innerHeight;
-      const globalP =
-        docHeight > 0 ? Math.max(0, Math.min(1, scrollY / docHeight)) : 0;
-      progressRef.current = globalP;
-
-      listenersRef.current.forEach((fn) => fn(globalP));
-
-      const scrolledNow = scrollY > 40;
-      setIsScrolled((prev) => (prev !== scrolledNow ? scrolledNow : prev));
-
-      // Pause 3D Canvas automatically when scrolled past Chapter 05 into Menu/Café/Visit
-      const menuEl = document.getElementById("section-menu");
-      const past3D = menuEl
-        ? menuEl.getBoundingClientRect().top <= window.innerHeight * 0.15
-        : false;
-      const mode = CHAPTERS[sceneIndex]?.mode;
-      is3DActiveRef.current = !past3D && mode !== "sequence";
-    };
-
-    window.addEventListener("scroll", onScroll, { passive: true });
-    onScroll();
-
-    // Chapter entry triggers
-    const triggers: ScrollTrigger[] = [];
-    CHAPTERS.forEach((ch) => {
-      const el = document.getElementById(`chapter-${ch.id}`);
-      if (!el) return;
-      const st = ScrollTrigger.create({
-        trigger: el,
-        start: "top 55%",
-        end: "bottom 45%",
-        onEnter: () => {
-          setSceneIndex(ch.index);
-          is3DActiveRef.current = ch.mode !== "sequence";
-        },
-        onEnterBack: () => {
-          setSceneIndex(ch.index);
-          is3DActiveRef.current = ch.mode !== "sequence";
-        },
-      });
-      triggers.push(st);
-    });
-
     return () => {
-      window.removeEventListener("scroll", onScroll);
-      triggers.forEach((t) => t.kill());
+      gsap.ticker.remove(tick);
+      lenis.off("scroll", handleLenisScroll);
+      lenis.destroy();
+      lenisRef.current = null;
     };
-  }, [sceneIndex]);
+  }, [isReducedMotion, updateScrollValues]);
 
   const scrollToChapter = useCallback(
     (index: number) => {
       const chapter = CHAPTERS[index];
       if (!chapter) return;
+
       const el = document.getElementById(`chapter-${chapter.id}`);
       if (el) {
-        el.scrollIntoView({
-          behavior: isReducedMotion ? "auto" : "smooth",
-          block: "start",
-        });
+        if (lenisRef.current && !isReducedMotion) {
+          lenisRef.current.scrollTo(el, { duration: 1.4 });
+        } else {
+          el.scrollIntoView({
+            behavior: isReducedMotion ? "auto" : "smooth",
+          });
+        }
       }
     },
     [isReducedMotion]
@@ -242,10 +265,12 @@ export function ScrollDirectorProvider({
   const scrollToId = useCallback(
     (id: string) => {
       const el = document.getElementById(id);
-      if (el) {
+      if (!el) return;
+      if (lenisRef.current && !isReducedMotion) {
+        lenisRef.current.scrollTo(el, { duration: 1.35 });
+      } else {
         el.scrollIntoView({
           behavior: isReducedMotion ? "auto" : "smooth",
-          block: "start",
         });
       }
     },
@@ -260,11 +285,11 @@ export function ScrollDirectorProvider({
   const value = useMemo<ScrollDirectorContextValue>(
     () => ({
       progressRef,
+      storyProgressRef,
       subscribeProgress,
       sceneIndex,
       activeChapter,
       isScrolled,
-      is3DActiveRef,
       isReducedMotion,
       isWebGLSupported,
       isPortrait,

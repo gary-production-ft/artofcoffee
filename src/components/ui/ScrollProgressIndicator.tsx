@@ -5,17 +5,17 @@ import { CHAPTERS } from "@/lib/chapters";
 import { useScrollDirector } from "@/context/ScrollDirectorContext";
 
 /**
- * Minimal vertical progress rail for Chapters 01–05.
- * Updates hairline via direct DOM ref — zero React re-renders on scroll.
+ * Thin vertical scroll-progress indicator with chapter numbers (01–08).
+ * Updates progress hairline via direct DOM ref — zero React re-renders during scroll.
  */
 export function ScrollProgressIndicator() {
   const { subscribeProgress, sceneIndex, scrollToChapter } = useScrollDirector();
   const fillRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    return subscribeProgress((globalP) => {
+    return subscribeProgress((_, storyP) => {
       if (fillRef.current) {
-        fillRef.current.style.transform = `scaleY(${Math.max(0.06, globalP)})`;
+        fillRef.current.style.transform = `scaleY(${Math.max(0.04, storyP)})`;
       }
     });
   }, [subscribeProgress]);
@@ -29,10 +29,10 @@ export function ScrollProgressIndicator() {
         <span className="font-display text-lg font-light italic text-copper">
           {CHAPTERS[sceneIndex]?.numeral ?? "01"}
         </span>
-        <span className="label-editorial text-[10px] text-taupe">/ 05</span>
+        <span className="label-editorial text-[10px] text-taupe">/ 08</span>
       </div>
 
-      <div className="relative flex flex-col items-end gap-3 pr-3">
+      <div className="relative flex flex-col items-end gap-2.5 pr-3">
         <div
           aria-hidden="true"
           className="absolute bottom-1 right-0 top-1 w-px bg-walnut/65"
@@ -43,7 +43,7 @@ export function ScrollProgressIndicator() {
           className="absolute right-0 top-1 w-px origin-top bg-copper will-change-transform"
           style={{
             height: "calc(100% - 8px)",
-            transform: "scaleY(0.06)",
+            transform: "scaleY(0.04)",
           }}
         />
 
@@ -57,7 +57,7 @@ export function ScrollProgressIndicator() {
               onClick={() => scrollToChapter(chapter.index)}
               aria-label={`Jump to chapter ${chapter.numeral}: ${chapter.label}`}
               aria-current={isActive ? "step" : undefined}
-              className="group flex min-h-[28px] items-center gap-2.5 py-0.5 text-right focus-visible:outline-none"
+              className="group flex min-h-[24px] items-center gap-2.5 py-0.5 text-right focus-visible:outline-none"
             >
               <span
                 className={`label-editorial text-[9px] transition-all duration-300 ${

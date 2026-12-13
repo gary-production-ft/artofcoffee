@@ -11,7 +11,8 @@ import { Header } from "@/components/ui/Header";
 import { CustomCursor } from "@/components/ui/CustomCursor";
 import { CinematicLoader } from "@/components/ui/CinematicLoader";
 import { ScrollProgressIndicator } from "@/components/ui/ScrollProgressIndicator";
-import { StoryStageFilm } from "@/components/sections/StoryStageFilm";
+import { HeroSection } from "@/components/sections/HeroSection";
+import { StorySections } from "@/components/sections/StorySections";
 import { StaticFallbackView } from "@/components/fallback/StaticFallbackView";
 
 const PersistentCanvas = dynamic(
@@ -79,7 +80,10 @@ function ExperienceContent() {
         <>
           <PersistentCanvas />
           <main className="relative z-10">
-            <StoryStageFilm />
+            <div id="story-film-wrapper">
+              <HeroSection />
+              <StorySections />
+            </div>
             <SignatureMenuSection />
             <TheCafeSection />
             <ReservationSection />

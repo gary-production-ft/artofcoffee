@@ -12,7 +12,7 @@ interface NavItem {
 
 const NAV_ITEMS: NavItem[] = [
   { label: "Menu", targetId: "section-menu" },
-  { label: "Our Story", targetId: "chapter-origin-roast" },
+  { label: "Our Story", targetId: "chapter-origin" },
   { label: "The Café", targetId: "section-cafe" },
   { label: "Visit Us", targetId: "section-visit" },
 ];

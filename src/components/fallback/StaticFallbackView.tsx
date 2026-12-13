@@ -16,11 +16,11 @@ export function StaticFallbackView() {
     <div className="relative z-10 bg-obsidian text-cream">
       {CHAPTERS.map((chapter) => {
         const isHero = chapter.index === 0;
-        const isFinal = chapter.index === 4;
-        const bottomBefore = chapter.headlineBottom.replace(
-          chapter.italicWord,
-          ""
-        );
+        const isFinal = chapter.index === 7;
+        const italicWord = chapter.headlineItalicWord ?? "";
+        const bottomBefore = italicWord
+          ? chapter.headlineBottom.replace(italicWord, "")
+          : chapter.headlineBottom;
 
         return (
           <section
@@ -46,7 +46,7 @@ export function StaticFallbackView() {
                   <br />
                   {bottomBefore}
                   <em className="font-light italic text-copper">
-                    {chapter.italicWord}
+                    {italicWord}
                   </em>
                 </h1>
               ) : (
@@ -55,7 +55,7 @@ export function StaticFallbackView() {
                   <br />
                   {bottomBefore}
                   <em className="font-light italic text-copper">
-                    {chapter.italicWord}
+                    {italicWord}
                   </em>
                 </h2>
               )}
